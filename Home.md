@@ -1,70 +1,53 @@
-# MCP Task Orchestrator Community Wiki
+# MCP Task Orchestrator
 
-Welcome to the community-driven wiki for MCP Task Orchestrator! This wiki contains examples, tips, and community-contributed guides to help you get the most out of the task orchestration system.
+Stop losing context. Start building faster.
 
-## 📖 Official Documentation
-
-For official documentation, visit the **[Documentation Site](https://jpicklyk.github.io/task-orchestrator)**:
-
-- 🚀 [Quick Start Guide](https://jpicklyk.github.io/task-orchestrator/quick-start) - Get running in 2 minutes
-- 🔧 [API Reference](https://jpicklyk.github.io/task-orchestrator/api-reference) - All 37 MCP tools
-- 📋 [Workflow Prompts](https://jpicklyk.github.io/task-orchestrator/workflow-prompts) - 5 built-in workflows
-- 📝 [Templates](https://jpicklyk.github.io/task-orchestrator/templates) - 9 built-in templates
-
-## 🌟 Community Content
-
-### Getting Started Examples
-- [[Real World Setup Examples]] - Community setups and configurations
-- [[First Project Walkthrough]] - Step-by-step project creation examples
-- [[Common Use Cases]] - How different teams use the task orchestrator
-
-### Advanced Usage
-- [[Custom Template Examples]] - Community-created templates
-- [[Workflow Integrations]] - Integration with other tools and services
-- [[Power User Tips]] - Advanced techniques and shortcuts
-
-### Team Workflows
-- [[Agile Team Setup]] - Scrum and Kanban workflow examples
-- [[Solo Developer Workflow]] - Personal productivity setups
-- [[Remote Team Coordination]] - Distributed team management
-
-### Troubleshooting & FAQ
-- [[Common Issues and Solutions]] - Community-solved problems
-- [[Performance Optimization]] - Tips for large projects
-- [[Migration Guides]] - Moving from other tools
-
-## 🤝 Contributing to the Wiki
-
-This wiki is community-driven! Feel free to:
-
-- Add examples from your real-world usage
-- Share templates and workflows that work for your team
-- Document solutions to problems you've encountered
-- Improve existing pages with additional details
-
-### Guidelines for Contributors
-
-1. **Be Specific**: Include concrete examples and code snippets
-2. **Test Your Examples**: Ensure examples actually work
-3. **Link to Official Docs**: Reference official documentation when appropriate
-4. **Keep it Current**: Update examples as the tool evolves
-
-## 📞 Getting Help
-
-- **Quick Questions**: Check [[Common Issues and Solutions]]
-- **Detailed Help**: Visit [GitHub Discussions](https://github.com/jpicklyk/task-orchestrator/discussions)
-- **Bug Reports**: Use [GitHub Issues](https://github.com/jpicklyk/task-orchestrator/issues)
-- **Feature Requests**: Start a discussion or create an issue
-
-## 🚧 Wiki Status
-
-This wiki is being actively developed. Priority pages:
-
-- ✅ Home page (this page)
-- 🔄 Real World Setup Examples (in progress)
-- 📝 Common Use Cases (planned)
-- 📝 Custom Template Examples (planned)
+MCP Task Orchestrator is an open-source MCP server that gives AI agents persistent, structured task tracking across sessions. Built around a unified WorkItem graph with Note attachments and Dependency edges, it keeps context lean while making complex project work visible. v3 is a ground-up rewrite with 13 tools, role-based workflow, and note schema gating.
 
 ---
 
-**Note**: This wiki complements the official documentation by providing community examples and experiences. For authoritative information, always refer to the [official documentation](https://jpicklyk.github.io/task-orchestrator).
+## What's New in v3
+
+- Unified WorkItem model — one entity type at flexible depth (0-3), replacing separate Project/Feature/Task distinctions
+- 13 tools with graph-aware queries (`includeAncestors`, `includeChildren`) that eliminate sequential parent-walk calls
+- Role-based workflow: `queue` -> `work` -> `review` -> `terminal` with named triggers (`start`, `complete`, `block`, `hold`, `resume`)
+- Note schemas — per-tag documentation requirements that gate phase transitions before an item can advance
+- Dependency patterns: `linear`, `fan-out`, `fan-in` with `BLOCKS`, `IS_BLOCKED_BY`, and `RELATES_TO` edge types
+- `create_work_tree` for atomic hierarchy creation; `complete_tree` for batch topological completion
+
+---
+
+## Quick Install
+
+Run this once in your terminal to register the server with Claude Code:
+
+```bash
+claude mcp add-json mcp-task-orchestrator '{
+  "command": "docker",
+  "args": [
+    "run", "--rm", "-i",
+    "-v", "mcp-task-data:/app/data",
+    "ghcr.io/jpicklyk/task-orchestrator:latest"
+  ]
+}'
+```
+
+After running, restart Claude Code and run `/mcp` to verify the connection. You should see `mcp-task-orchestrator` listed as connected with all 13 tools available.
+
+---
+
+## Documentation
+
+| Guide | Description |
+|-------|-------------|
+| [Quick Start](quick-start) | Docker setup, first work item, note schemas, key concepts |
+| [API Reference](api-reference) | All 13 MCP tools — parameters, response shapes, and examples |
+| [Workflow Guide](workflow-guide) | Role lifecycle, triggers, note schemas, dependency patterns, cascade behavior |
+
+---
+
+## Links
+
+- [GitHub Repository](https://github.com/jpicklyk/task-orchestrator)
+- [Container Registry (ghcr.io)](https://github.com/jpicklyk/task-orchestrator/pkgs/container/task-orchestrator)
+- [Changelog](https://github.com/jpicklyk/task-orchestrator/blob/main/CHANGELOG.md)
