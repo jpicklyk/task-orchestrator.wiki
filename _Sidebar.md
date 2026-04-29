@@ -4,6 +4,15 @@
 - [Home](Home.md)
 - [Quick Start](quick-start.md)
 
+**Integration Guides**
+- [Overview](integration-guides/index.md)
+- [Bare MCP](integration-guides/bare-mcp.md)
+- [CLAUDE.md-Driven](integration-guides/claude-md-driven.md)
+- [Note Schemas](integration-guides/note-schemas.md)
+- [Plugin: Skills & Hooks](integration-guides/plugin-skills-hooks.md)
+- [Output Styles](integration-guides/output-styles.md)
+- [Self-Improving Workflow](integration-guides/self-improving-workflow.md)
+
 **Reference**
 - [API Reference](api-reference.md)
 - [Workflow Guide](workflow-guide.md)
