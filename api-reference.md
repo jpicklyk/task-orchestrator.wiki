@@ -1073,7 +1073,7 @@ claiming a new item auto-releases any prior claim held by the same agent. Claims
 time-bounded (TTL, default 900s). Re-claiming an already-held item refreshes the TTL without
 changing the claim holder.
 
-> **See also:** [Workflow Guide §10 — Claim Mechanism](./workflow-guide.md#10-claim-mechanism-for-multi-agent-fleets) for the agent-side lifecycle, heartbeat pattern, and discovery patterns. [Fleet Deployment Guide](./fleet-deployment.md) for `degradedModePolicy`, capacity planning, tiered disclosure, and Claims Troubleshooting.
+> **See also:** [Workflow Guide §10 — Claim Mechanism](workflow-guide#10-claim-mechanism-for-multi-agent-fleets) for the agent-side lifecycle, heartbeat pattern, and discovery patterns. [Fleet Deployment Guide](fleet-deployment) for `degradedModePolicy`, capacity planning, tiered disclosure, and Claims Troubleshooting.
 
 #### Key Parameters
 
@@ -1431,7 +1431,7 @@ The `DEGRADED_MODE_POLICY` environment variable overrides the `auditing.degraded
 | Invalid value | Throws `IllegalArgumentException` at startup — server will not start |
 | Unset | Falls through to the YAML value (or the coded default) |
 
-Use `DEGRADED_MODE_POLICY=reject` for cross-org or multi-tenant fleet deployments. See [Fleet Deployment Guide — DEGRADED_MODE_POLICY](fleet-deployment.md#degraded_mode_policy-environment-variable) for Docker examples and security rationale.
+Use `DEGRADED_MODE_POLICY=reject` for cross-org or multi-tenant fleet deployments. See [Fleet Deployment Guide — DEGRADED_MODE_POLICY](fleet-deployment#degraded_mode_policy-environment-variable) for Docker examples and security rationale.
 
 ### Verification Behavior
 

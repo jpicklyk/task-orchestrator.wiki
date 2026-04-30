@@ -5,8 +5,8 @@ This guide is written for operators deploying the MCP Task Orchestrator to produ
 For single-agent or local-dev setups, the defaults are appropriate and this guide can be skipped.
 
 **Companion docs:**
-- [API Reference — `claim_item`](api-reference.md#claim_item) — tool spec: parameters, outcome codes, examples
-- [Workflow Guide §10 — Claim Mechanism](workflow-guide.md#10-claim-mechanism-for-multi-agent-fleets) — agent-side lifecycle, heartbeat pattern, discovery
+- [API Reference — `claim_item`](api-reference#claim_item) — tool spec: parameters, outcome codes, examples
+- [Workflow Guide §10 — Claim Mechanism](workflow-guide#10-claim-mechanism-for-multi-agent-fleets) — agent-side lifecycle, heartbeat pattern, discovery
 - This guide — operator-side: identity policy, capacity, disclosure, observability
 
 ---

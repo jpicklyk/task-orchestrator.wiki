@@ -696,7 +696,7 @@ Key behaviors:
 - **`get_context` session resume** includes actor/verification on recent transitions
 - **`query_notes`** includes actor/verification on notes that have them
 
-Actor claims are self-reported — the server trusts them as-is in Stage 1. To require actor claims on all write operations, enable auditing in `.taskorchestrator/config.yaml` (set `auditing.enabled: true`). See [Enforcing Actor Attribution](./api-reference.md#enforcing-actor-attribution) in the API reference.
+Actor claims are self-reported — the server trusts them as-is in Stage 1. To require actor claims on all write operations, enable auditing in `.taskorchestrator/config.yaml` (set `auditing.enabled: true`). See [Enforcing Actor Attribution](api-reference#enforcing-actor-attribution) in the API reference.
 
 ---
 
@@ -860,9 +860,9 @@ docker run -e AGENT_CONFIG_DIR=/project -v "$(pwd)"/.taskorchestrator:/project/.
 
 The claim mechanism prevents race conditions between independent agents competing for the same work items. It is optional: single-orchestrator deployments that serialize work dispatch do not need claims.
 
-> **Operators:** see [Fleet Deployment Guide](./fleet-deployment.md) for `degradedModePolicy`, `DATABASE_BUSY_TIMEOUT_MS`, capacity planning, and a Claims Troubleshooting FAQ. The tool-level `claim_item` reference lives in [API Reference](./api-reference.md#claim_item).
+> **Operators:** see [Fleet Deployment Guide](fleet-deployment) for `degradedModePolicy`, `DATABASE_BUSY_TIMEOUT_MS`, capacity planning, and a Claims Troubleshooting FAQ. The tool-level `claim_item` reference lives in [API Reference](api-reference#claim_item).
 
-> **Agent implementers:** the bundled Claude Code plugin under `claude-plugins/task-orchestrator/` targets default-mode single-agent orchestration. Its skills, hooks, and output style assume the agent-owned phase-entry pattern (`advance_item` called directly) — they do not reference `claim_item` or coordinate claim-then-advance sequencing. If you are building agents for a claim-based fleet, treat the bundled plugin's behavior as undefined and build claim-aware skills/hooks against the MCP tool surface directly (`claim_item`, `advance_item`, `get_next_item`, `query_items`, `get_context`). See the [Fleet Deployment Guide — Scope](./fleet-deployment.md#scope) for the public contract.
+> **Agent implementers:** the bundled Claude Code plugin under `claude-plugins/task-orchestrator/` targets default-mode single-agent orchestration. Its skills, hooks, and output style assume the agent-owned phase-entry pattern (`advance_item` called directly) — they do not reference `claim_item` or coordinate claim-then-advance sequencing. If you are building agents for a claim-based fleet, treat the bundled plugin's behavior as undefined and build claim-aware skills/hooks against the MCP tool surface directly (`claim_item`, `advance_item`, `get_next_item`, `query_items`, `get_context`). See the [Fleet Deployment Guide — Scope](fleet-deployment#scope) for the public contract.
 
 ### When to Use Claims
 

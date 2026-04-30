@@ -1,24 +1,24 @@
 ## Navigation
 
 **Getting Started**
-- [Home](Home.md)
-- [Quick Start](quick-start.md)
+- [Home](Home)
+- [Quick Start](quick-start)
 
 **Integration Guides**
-- [Overview](integration-guides/index.md)
-- [Bare MCP](integration-guides/bare-mcp.md)
-- [CLAUDE.md-Driven](integration-guides/claude-md-driven.md)
-- [Note Schemas](integration-guides/note-schemas.md)
-- [Plugin: Skills & Hooks](integration-guides/plugin-skills-hooks.md)
-- [Output Styles](integration-guides/output-styles.md)
-- [Self-Improving Workflow](integration-guides/self-improving-workflow.md)
+- [Overview](Integration-Guides)
+- [Bare MCP](integration-guides-bare-mcp)
+- [CLAUDE.md-Driven](integration-guides-claude-md-driven)
+- [Note Schemas](integration-guides-note-schemas)
+- [Plugin: Skills & Hooks](integration-guides-plugin-skills-hooks)
+- [Output Styles](integration-guides-output-styles)
+- [Self-Improving Workflow](integration-guides-self-improving-workflow)
 
 **Reference**
-- [API Reference](api-reference.md)
-- [Workflow Guide](workflow-guide.md)
+- [API Reference](api-reference)
+- [Workflow Guide](workflow-guide)
 
 **Operations**
-- [Fleet Deployment](fleet-deployment.md)
+- [Fleet Deployment](fleet-deployment)
 
 **Project**
 - [GitHub Repository](https://github.com/jpicklyk/task-orchestrator)

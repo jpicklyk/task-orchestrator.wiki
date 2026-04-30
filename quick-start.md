@@ -122,7 +122,7 @@ Hooks run automatically — no invocation required:
 - **Plan mode** — after plan approval, prompts Claude to create MCP items so persistent tracking stays in sync with the conversation
 - **Subagent start** — passes task context into spawned subagents so they start with full awareness of the current item
 
-**Optional:** Enable auditing to require agents to identify themselves on every write operation — add an `auditing` section with `enabled: true` to `.taskorchestrator/config.yaml`. See [Enforcing Actor Attribution](./api-reference.md#enforcing-actor-attribution) in the API reference.
+**Optional:** Enable auditing to require agents to identify themselves on every write operation — add an `auditing` section with `enabled: true` to `.taskorchestrator/config.yaml`. See [Enforcing Actor Attribution](api-reference#enforcing-actor-attribution) in the API reference.
 
 ### Output style
 
@@ -236,7 +236,7 @@ advance_item(transitions=[{itemId: "<uuid>", trigger: "complete"}])
 get_context()
 ```
 
-See [api-reference.md](api-reference.md) for full parameter documentation on all 13 tools.
+See [api-reference.md](api-reference) for full parameter documentation on all 13 tools.
 
 ---
 
@@ -325,7 +325,7 @@ After adding or editing this file, reconnect the MCP server:
 > ```json
 > "-v", "${workspaceFolder}/.agentlair:/project/.agentlair:ro",
 > ```
-> Add this line alongside the `.taskorchestrator` mount. The `.agentlair/` mount is only needed when `verifier.jwks_path` is configured. See [Auditing & Actor Verification](./api-reference.md#auditing--actor-verification) in the API reference for details including Docker network access options.
+> Add this line alongside the `.taskorchestrator` mount. The `.agentlair/` mount is only needed when `verifier.jwks_path` is configured. See [Auditing & Actor Verification](api-reference#auditing--actor-verification) in the API reference for details including Docker network access options.
 
 ---
 
@@ -355,5 +355,5 @@ After adding or editing this file, reconnect the MCP server:
 ## What's next
 
 - Run `/task-orchestrator:quick-start` for an interactive hands-on tutorial
-- [api-reference.md](api-reference.md) — full reference for all 13 MCP tools, parameters, and response shapes
-- [workflow-guide.md](workflow-guide.md) — note schemas, phase gates, dependency patterns, and lifecycle examples
+- [api-reference.md](api-reference) — full reference for all 13 MCP tools, parameters, and response shapes
+- [workflow-guide.md](workflow-guide) — note schemas, phase gates, dependency patterns, and lifecycle examples
