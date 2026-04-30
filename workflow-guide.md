@@ -1,4 +1,4 @@
-# v3 MCP Task Orchestrator — Workflow Guide
+# MCP Task Orchestrator — Workflow Guide
 
 This guide covers the role-based workflow, note schema system, dependency blocking, and efficient query patterns for v3 MCP Task Orchestrator.
 
