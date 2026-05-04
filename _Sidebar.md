@@ -19,7 +19,7 @@
 - [Workflow Guide](workflow-guide)
 
 **Operations**
-- [Fleet Deployment](fleet-deployment)
+- [Consumer-Mode Deployment](fleet-deployment)
 
 **Project**
 - [GitHub Repository](https://github.com/jpicklyk/task-orchestrator)

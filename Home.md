@@ -43,7 +43,7 @@ After running, restart Claude Code and run `/mcp` to verify the connection. You 
 | [Quick Start](quick-start) | Docker setup, first work item, note schemas, key concepts |
 | [API Reference](api-reference) | All 13 MCP tools — parameters, response shapes, and examples |
 | [Workflow Guide](workflow-guide) | Role lifecycle, triggers, note schemas, dependency patterns, cascade behavior |
-| [Fleet Deployment](fleet-deployment) | Multi-agent fleet operators: identity policy, SQLite tuning, capacity planning, claim disclosure, observability |
+| [Consumer-Mode Deployment](fleet-deployment) | Operators of any claim-mode deployment (single Ralph loop to multi-tenant fleet): identity policy, SQLite tuning, capacity planning, claim disclosure, observability |
 | [Integration Guides](Integration-Guides) | Progressive tiers from bare MCP tools to self-improving orchestration |
 
 ---

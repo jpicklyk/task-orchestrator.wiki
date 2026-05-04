@@ -1,8 +1,8 @@
-# Tier 7: Autonomous Drain — Ralph Loop
+# Autonomous Drain — Ralph Loop
 
-**Prerequisites:** [Tier 4: Plugin: Skills and Hooks](integration-guides-plugin-skills-hooks) installed and working · Node 18+ available on the host · Recommended: [Tier 3: Note Schemas](integration-guides-note-schemas) configured for the work types you intend to drain
+**Prerequisites:** [Plugin: Skills and Hooks](integration-guides-plugin-skills-hooks) installed and working · Node 18+ available on the host · Recommended: [Note Schemas](integration-guides-note-schemas) configured for the work types you intend to drain
 
-**Cross-references:** [Quick Start](quick-start) · [Workflow Guide §10 — Claim Mechanism](workflow-guide#10-claim-mechanism-for-multi-agent-fleets) · [Fleet Deployment](fleet-deployment) · [API Reference — `claim_item`](api-reference#claim_item) · [Self-Improving Workflow](integration-guides-self-improving-workflow)
+**Cross-references:** [Quick Start](quick-start) · [Workflow Guide §10 — Claim Mechanism](workflow-guide#10-claim-mechanism-for-multi-agent-fleets) · [Consumer-Mode Deployment](fleet-deployment) · [API Reference — `claim_item`](api-reference#claim_item) · [Self-Improving Workflow](integration-guides-self-improving-workflow)
 
 ---
 
@@ -247,7 +247,7 @@ The driver doesn't need to know any of this — `/schema-workflow` reads the sch
 
 Ralph is the first claim-mode skill in the public plugin. Each iteration calls `claim_item` with a fresh actor id (`ralph-<pid>-<timestamp>` by default), holds the claim under a TTL, and lets the TTL expire on crash recovery. Multiple ralph-loops can run concurrently against the same queue — claim contention is handled at MCP write time, not in the driver.
 
-For fleet deployments with identity verification, set `--actor` explicitly so iteration writes carry a stable actor identity. See [Fleet Deployment](fleet-deployment) for `actor_authentication` configuration.
+For deployments with identity verification (multi-tenant or cross-org), set `--actor` explicitly so iteration writes carry a stable actor identity. See [Consumer-Mode Deployment](fleet-deployment) for `actor_authentication` configuration.
 
 ---
 
@@ -262,7 +262,7 @@ Ralph is one valid mode of operation alongside default orchestration (Tier 5) an
 | Need to drain the queue overnight or on a schedule | **Ralph + `/loop`** — the canonical autonomous deployment |
 | Single complex problem requiring deep collaborative iteration | Tier 5 or interactive — Ralph's per-iteration scope is wrong for one big problem |
 | Bulk research or note-fill across many items, no code changes | **Ralph** — schema decides what each iteration does; could be all note-fill |
-| Multi-agent fleet with identity verification, capacity tuning, audit logging | [Fleet Deployment](fleet-deployment) — Ralph is one possible client of the fleet contract |
+| Multi-agent fleet with identity verification, capacity tuning, audit logging | [Consumer-Mode Deployment](fleet-deployment) — Ralph is one possible client of the consumer-pattern contract |
 
 The signal that Ralph is the wrong tool: you find yourself wanting iterations to share state. That means the work has cross-item context that doesn't fit the fresh-context-per-iteration model. Switch to Tier 5.
 
