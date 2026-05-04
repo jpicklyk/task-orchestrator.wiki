@@ -12,6 +12,7 @@
 - [Plugin: Skills & Hooks](integration-guides-plugin-skills-hooks)
 - [Output Styles](integration-guides-output-styles)
 - [Self-Improving Workflow](integration-guides-self-improving-workflow)
+- [Ralph Loop](integration-guides-ralph-loop)
 
 **Reference**
 - [API Reference](api-reference)
