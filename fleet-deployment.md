@@ -1,57 +1,39 @@
-# Consumer-Mode Deployment
+# Fleet Deployment Guide
 
-> **Note:** This page is reachable at the legacy URL `fleet-deployment` for link stability. The content has been broadened to cover all consumer-pattern deployments, not just multi-agent fleets.
+This guide is written for operators deploying the MCP Task Orchestrator to production multi-agent fleets. It covers identity configuration, SQLite tuning, capacity planning, observability gaps, and the tiered claim disclosure design.
 
-Task Orchestrator supports two operational patterns:
-
-- **Orchestrator pattern** (default) — a single agent plans, advances, and tracks items directly. Items move queue → work → review → terminal via `advance_item` calls from the agent that's working them. No `claim_item` involvement.
-- **Consumer pattern** (this guide) — workers pull items from the queue via `claim_item`, hold them under a TTL, do the work, and advance. Multiple workers can run concurrently against the same queue; claim ownership prevents two workers from grabbing the same item.
-
-The consumer pattern is the same regardless of scale. A single Ralph loop draining one developer's backlog uses the same primitives as a 50-agent production fleet. This guide documents the consumer-pattern primitives, configuration, and operational concerns — calibrated for the scale you actually need.
+For single-agent or local-dev setups, the defaults are appropriate and this guide can be skipped.
 
 **Companion docs:**
 - [API Reference — `claim_item`](api-reference#claim_item) — tool spec: parameters, outcome codes, examples
 - [Workflow Guide §10 — Claim Mechanism](workflow-guide#10-claim-mechanism-for-multi-agent-fleets) — agent-side lifecycle, heartbeat pattern, discovery
-- [Ralph Loop](integration-guides-ralph-loop) — first concrete consumer-pattern client shipped in the public plugin
 - This guide — operator-side: identity policy, capacity, disclosure, observability
 
 ---
 
-## Scope and Audience
+## Scope
 
-The consumer pattern scales from a single autonomous worker to a multi-tenant fleet. Different scales surface different concerns; pick the sections you need:
+This guide covers **server-side configuration**: identity policy, capacity tuning, observability, and lifecycle. The **agent/client side** — calling `claim_item`, attaching verified `actor.proof` JWTs, sequencing claim/heartbeat/release, retrying on `already_claimed`, integrating with your identity provider and audit infrastructure — is the implementer's responsibility.
 
-| If you are running… | Read at minimum |
-|---------------------|-----------------|
-| A single Ralph loop or one autonomous worker on your own machine | [Identity Configuration](#identity-configuration--authdegradedmodepolicy) (defaults are usually fine), [Operating a Live Deployment](#operating-a-live-deployment), [Claims Troubleshooting](#claims-troubleshooting) |
-| A small team of consumers (2–10 workers) sharing a queue | + [Rolling Out Claim Mode](#rolling-out-claim-mode), [Identity Model](#identity-model), [Tiered Claim Disclosure](#tiered-claim-disclosure) |
-| A production multi-agent fleet (10+ workers, possibly cross-org) | + [JWT Contract](#jwt-contract), [SQLite Tuning](#sqlite-tuning--database_busy_timeout_ms), [Capacity Planning](#capacity-planning), [Observability Gaps](#observability-gaps) |
+### The Bundled Claude Code Plugin Is Not a Fleet Driver
 
-For default orchestrator-mode deployments (single agent, no claims), most of this guide is not applicable — defaults work and the configuration here can be skipped.
+The plugin under `claude-plugins/task-orchestrator/` targets default-mode single-agent orchestration. Its skills and hooks teach the agent-owned phase-entry pattern (`advance_item` called directly by each agent) — not the claim-then-advance coordination required by fleet deployments. Do not rely on it as a fleet driver:
 
-This guide covers **server-side configuration**: identity policy, capacity tuning, observability, and lifecycle. The **client/worker side** — calling `claim_item`, attaching verified `actor.proof` JWTs, sequencing claim/heartbeat/release, retrying on `already_claimed`, integrating with your identity provider and audit infrastructure — is the implementer's responsibility. The [Ralph Loop](integration-guides-ralph-loop) is a worked example of a single-actor consumer; multi-agent fleets follow the same primitives at greater scale.
-
-### The Bundled Claude Code Plugin's Coverage
-
-Most of the plugin under `claude-plugins/task-orchestrator/` targets default-mode (orchestrator-pattern) single-agent operation. Its general-purpose skills and hooks teach the agent-owned phase-entry pattern (`advance_item` called directly by each agent) — not the claim-then-advance coordination this guide describes.
-
-The one exception is the [Ralph Loop](integration-guides-ralph-loop) skill, which is the first claim-mode consumer shipped in the public plugin. Outside of Ralph, treat the bundled plugin's behavior in claim mode as undefined:
-
-- The default output style and most skills do not reference `claim_item` and assume unclaimed items
+- The bundled output style and skills do not reference `claim_item` and assume unclaimed items
 - The bundled `enforce-actor-attribution` hook checks for an `actor` field on writes but does not enforce claim ownership precedence
-- Default subagent dispatch templates do not include claim acquisition steps
+- Subagent dispatch templates do not include claim acquisition steps
 
-For consumers beyond Ralph, build claim-aware skills, hooks, or middleware tailored to your deployment's identity scheme, contention policy, and audit integration.
+Treat the bundled plugin's behavior in claim mode as undefined. Build your own claim-aware skills, hooks, or middleware tailored to your fleet's identity scheme, contention policy, and audit integration.
 
 ### The Public Contract
 
-TO publishes the following as the integration seam — the surface consumer-pattern implementers build against, regardless of deployment scale:
+TO publishes the following as the integration seam — the surface fleet implementers build against:
 
 - **MCP tools** — `claim_item` (acquire/heartbeat/release), `advance_item` (with ownership enforcement on claimed items), `get_context(itemId)` (operator diagnostic with full claim detail), `query_items(claimStatus=...)` (filtered discovery, identity-redacted), `get_next_item(includeClaimed=...)` (work discovery)
 - **Configuration** — `.taskorchestrator/config.yaml` `actor_authentication` block (server policy)
 - **Audit log** — actor claims persisted on every write when `actor_authentication.enabled: true`, queryable via `query_notes`
 
-Anything else (specific skill instructions, hook behavior, output-style conventions) is implementation detail of the bundled plugin and not part of the consumer-pattern contract.
+Anything else (specific skill instructions, hook behavior, output-style conventions) is implementation detail of the bundled plugin and not part of the fleet contract.
 
 ---
 
@@ -89,7 +71,7 @@ docker run --rm -i \
 
 Valid values (case-insensitive): `accept-cached`, `accept-self-reported`, `reject`. An invalid value causes an immediate startup failure with a descriptive error message. If unset, the YAML value applies; if neither is set, the server defaults to `accept-cached`.
 
-**Recommended for cross-org or multi-tenant deployments:** `DEGRADED_MODE_POLICY=reject` — ensures that workers without a valid JWT in `actor.proof` cannot claim items or advance claimed items, regardless of what the YAML config contains. For single-actor deployments (e.g., one Ralph loop on a developer machine), `accept-cached` or simply leaving identity verification off entirely is fine.
+**Recommended for cross-org fleet deployments:** `DEGRADED_MODE_POLICY=reject` — ensures that agents without a valid JWT in `actor.proof` cannot claim items or advance claimed items, regardless of what the YAML config contains.
 
 ### Policy Values
 
@@ -101,7 +83,7 @@ Valid values (case-insensitive): `accept-cached`, `accept-self-reported`, `rejec
 
 ### Cross-Org `did:web` Deployments
 
-For deployments where workers from different organizations share a single Task Orchestrator instance,
+For deployments where agents from different organizations share a single Task Orchestrator instance,
 combine `reject` policy with native DID-trust mode:
 
 ```yaml
@@ -114,7 +96,7 @@ actor_authentication:
     did_allowlist:
       - "did:web:agent.org-a.example"
       - "did:web:agent.org-b.example"
-    # OR match an entire domain's workers — note: * is segment-bounded (see below)
+    # OR match an entire domain's agent fleet — note: * is segment-bounded (see below)
     # did_pattern: "did:web:agents.example.com:*"
     algorithms:
       - EdDSA                         # required — empty or missing causes startup error
@@ -139,13 +121,13 @@ colon-delimited DID segment — it will not cross a `:` boundary. Example:
 | `did:web:agents.example.com:*` | `did:web:agents.example.com:alice:hijacker` | **No** — two segments |
 | `did:web:agents.example.com:*` | `did:web:agents.example.com:` | Yes — empty trailing segment |
 
-If your deployment uses a two-level path (`did:web:host:team:agent`), use two explicit wildcard
+If your fleet uses a two-level path (`did:web:host:team:agent`), use two explicit wildcard
 segments (`did:web:host:*:*`) or enumerate teams in `did_allowlist`.
 
 `did:web` identifiers work as `claimedBy` values natively — they are opaque strings and require no
-special handling. Under `reject`, any worker without a valid JWT in `actor.proof` cannot claim items
+special handling. Under `reject`, any agent without a valid JWT in `actor.proof` cannot claim items
 or advance claimed items. Unclaimed items remain accessible to unverified actors to preserve backward
-compatibility for mixed deployments during migration.
+compatibility for mixed fleets during migration.
 
 ### DID document resolution under v1
 
@@ -154,11 +136,11 @@ method-agnostic. Additional DID methods (e.g., `did:key`, `did:jwk`) can be regi
 extending `DidResolver` and adding the implementation to the `DidResolverRegistry` — see issue #156
 for the roadmap.
 
-Per-worker DID documents are resolved **on-demand at verification time**, not pre-loaded at startup.
+Per-agent DID documents are resolved **on-demand at verification time**, not pre-loaded at startup.
 The first verification attempt for a given issuer triggers a live fetch to the `did:web` URL;
 subsequent attempts within the cache TTL use the cached key set. The cache is LRU-evicted at 256
-entries — for deployments with more than 256 distinct DIDs, monitor logs for LRU eviction warnings
-and consider tuning `cache_ttl_seconds` to spread re-fetches.
+entries — for fleets larger than that, monitor logs for LRU eviction warnings and consider tuning
+`cache_ttl_seconds` to spread re-fetches.
 
 ### `service` block handling
 
@@ -169,11 +151,11 @@ inline `verificationMethod` keys.
 **v1 deliberately ignores `service` blocks.** The verifier extracts signing keys from
 `verificationMethod[]` only and never fetches the `service` endpoint.
 
-**Rationale:** In mixed-issuer deployments (issue #156), some accounts have rotated per-worker keys
+**Rationale:** In mixed fleet deployments (issue #156), some accounts have rotated per-agent keys
 while others have not. For un-rotated accounts, the `service`-endpoint URL may point at an
 unreachable or stale endpoint. The inline `verificationMethod` route is the only one that works
 reliably across all accounts. Silently ignoring `service` prevents a broken service endpoint on one
-account from causing verification failures for that worker.
+account from causing verification failures for that agent.
 
 Operators whose deployments treat external JWKS endpoints as the authoritative key source (rather
 than inline `verificationMethod` entries) should follow the tracking issue for future `service`-block
@@ -196,7 +178,7 @@ When all three hold, the single eligible key is used for signature verification 
 Multi-key documents always require an exact kid match — the single-key guard prevents "first key
 wins" ambiguity on documents with multiple signing keys.
 
-**When to set `did_loose_kid_match: false`:** Set this when your workers consistently emit correct
+**When to set `did_loose_kid_match: false`:** Set this when your agents consistently emit correct
 bare-fragment kids, or when you want strict alignment between the JWT kid and the DID document
 fragment ids as an additional assurance layer.
 
@@ -249,7 +231,7 @@ TO does not read `iat`, `jti`, or any custom claims. Those are deployment concer
 
 ### `require_sub_match`
 
-When `true` (recommended for any multi-tenant or cross-org deployment), TO verifies that the JWT `sub` matches the self-reported `actor.id` on the call. This prevents a worker from claiming items under one identity in `actor.id` while presenting a JWT issued for a different `sub`. When `false`, `sub` is not read at all — only signature and the iss/aud/exp/nbf claims are checked.
+When `true` (recommended for fleet deployments), TO verifies that the JWT `sub` matches the self-reported `actor.id` on the call. This prevents an agent from claiming items under one identity in `actor.id` while presenting a JWT issued for a different `sub`. When `false`, `sub` is not read at all — only signature and the iss/aud/exp/nbf claims are checked.
 
 ### Algorithm Allowlist
 
@@ -294,23 +276,21 @@ The JWKS cache (governed by `cache_ttl_seconds`) is separate from JWT lifetime �
 
 ## SQLite Tuning — `DATABASE_BUSY_TIMEOUT_MS`
 
-SQLite is a single-writer database. Under concurrent write load — multiple consumer-pattern workers, or one Ralph loop racing against an interactive orchestrator session — write operations may queue and return `SQLITE_BUSY` if the writer lock is held too long. The `DATABASE_BUSY_TIMEOUT_MS` environment variable controls how long SQLite waits for the lock before returning an error.
-
-For single-actor consumer deployments (one Ralph loop, no other writers), the default 5000ms is more than sufficient. The values below apply when concurrent writers exist.
+SQLite is a single-writer database. Under concurrent fleet load, write operations may queue and return `SQLITE_BUSY` if the writer lock is held too long. The `DATABASE_BUSY_TIMEOUT_MS` environment variable controls how long SQLite waits for the lock before returning an error.
 
 ```bash
-# Set a longer timeout for a deployment with 30+ concurrent workers
+# Set a longer timeout for a fleet with 30+ agents
 DATABASE_BUSY_TIMEOUT_MS=15000
 ```
 
 ### Recommended Values
 
-| Concurrent writers | Recommended timeout |
+| Fleet size | Recommended timeout |
 |---|---|
-| 1–10 | 5000ms (default) |
-| 10–30 | 10000–15000ms |
-| 30–50 | 15000–30000ms |
-| 50+ | 30000ms + review architecture (see Capacity Planning below) |
+| 1–10 agents | 5000ms (default) |
+| 10–30 agents | 10000–15000ms |
+| 30–50 agents | 15000–30000ms |
+| 50+ agents | 30000ms + review architecture (see Capacity Planning below) |
 
 ### The 30-Second Ceiling
 
@@ -340,25 +320,23 @@ docker run --rm -i \
 
 ## Capacity Planning
 
-> **Audience:** This section applies to multi-worker deployments (typically 10+ concurrent consumers). Single-worker deployments — one Ralph loop, one autonomous agent — never approach these limits and can skip ahead.
-
-SQLite is a single-writer database backed by a file on a single host. Understanding this constraint is essential for sizing multi-worker deployments.
+SQLite is a single-writer database backed by a file on a single host. Understanding this constraint is essential for fleet sizing.
 
 ### Write Rate Estimates
 
 | Activity | Write rate estimate |
 |---|---|
-| Role transition per worker | ~1 write per transition |
+| Role transition per agent | ~1 write per transition |
 | Heartbeat per claimed item | ~1 write per TTL/2 interval (default: every 450s) |
 | Claim acquisition | ~2 writes per claim (release prior + claim new) |
 | Note upsert | ~1 write per note |
 
-At 30 concurrent workers with a steady work rate: approximately 30–60 transitions/minute + 4 heartbeat writes/minute = 34–64 total writes/minute. SQLite can sustain hundreds of writes per minute under favorable conditions, but real latency depends on disk I/O, lock contention, and the busy timeout.
+At 30 agents with a steady work rate: approximately 30–60 transitions/minute + 4 heartbeat writes/minute = 34–64 total writes/minute. SQLite can sustain hundreds of writes per minute under favorable conditions, but real latency depends on disk I/O, lock contention, and the busy timeout.
 
 ### Recommended Ceiling
 
-**A single SQLite instance realistically supports approximately 50–150 independent polling consumers** under steady workload. Past that, write lock saturation becomes the bottleneck. Symptoms:
-- Workers frequently receive `SQLITE_BUSY` or `TRANSIENT` kind errors from tool calls
+**A single SQLite instance realistically supports approximately 50–150 independent polling agents** under steady workload. Past that, write lock saturation becomes the bottleneck. Symptoms:
+- Agents frequently receive `SQLITE_BUSY` or `TRANSIENT` kind errors from tool calls
 - `advance_item` latency grows beyond 500ms per call
 - `DATABASE_BUSY_TIMEOUT_MS` at 30s still produces timeout errors
 
@@ -366,12 +344,12 @@ These are signals to partition the work, not to increase the timeout further.
 
 ### Partitioning Strategy
 
-The cleanest partition is by work tree:
+The cleanest fleet partition is by work tree:
 - Instance A handles feature containers A–M
 - Instance B handles feature containers N–Z
-- Each worker targets a specific instance based on its assignment
+- Each agent targets a specific instance based on its assignment
 
-Workers use `parentId` scoping on `get_next_item(parentId=...)` to restrict their search to their assigned subtree, avoiding cross-instance work stealing.
+Agents use `parentId` scoping on `get_next_item(parentId=...)` to restrict their search to their assigned subtree, avoiding cross-instance work stealing.
 
 ---
 
@@ -413,13 +391,11 @@ Operators are responsible for choosing a `sub` value with appropriate sensitivit
 
 ## Tiered Claim Disclosure
 
-The server intentionally restricts where `claimedBy` identity is visible. This design prevents three failure modes that surface in multi-worker deployments:
+The server intentionally restricts where `claimedBy` identity is visible. This design prevents three fleet failure modes:
 
-- **Identity leakage.** Cross-org and multi-tenant deployments should not expose which worker holds which item.
-- **Claim sniping.** If workers could see who holds a claim, a misbehaving worker could time its claim attempt to intercept work from a specific competitor.
-- **Jealousy patterns.** Workers should not make routing decisions based on which peer holds a claim; they should simply pick a different item or wait for TTL expiry.
-
-These concerns are largely moot in single-worker deployments, but the disclosure tiers apply uniformly — a single Ralph loop sees its own claim metadata via `claim_item` success responses and full diagnostics via `get_context(itemId)`, exactly the same surfaces multi-worker deployments use.
+- **Identity leakage.** Cross-org deployments should not expose which agent holds which item.
+- **Claim sniping.** If agents could see who holds a claim, a misbehaving agent could time its claim attempt to intercept work from a specific competitor.
+- **Jealousy patterns.** Agents should not make routing decisions based on which peer holds a claim; they should simply pick a different item or wait for TTL expiry.
 
 ### Per-Surface Disclosure Table
 
@@ -441,7 +417,7 @@ These concerns are largely moot in single-worker deployments, but the disclosure
 
 As of v3.4, the MCP Task Orchestrator ships with **no metrics endpoints**. There is no Prometheus/Micrometer integration, no `/metrics` HTTP path, and no structured event stream.
 
-Operators of any production rollout — whether a single autonomous worker or a multi-tenant fleet — should treat this as a known gap when planning observability.
+Fleet operators should treat this as a known gap when planning production rollouts.
 
 ### Available Signals Today
 
@@ -464,22 +440,41 @@ The audit log via `actor_authentication.enabled` is the only structured per-oper
 - No per-agent throughput tracking
 - No alerting integration
 
-If your rollout requires real-time dashboards or alerting on these signals, plan to instrument them at the client side (worker telemetry) or proxy level until server-side metrics are added.
+If your fleet rollout requires real-time dashboards or alerting on these signals, plan to instrument them at the client side (agent telemetry) or proxy level until server-side metrics are added.
 
 Metrics and observability infrastructure are explicitly deferred to a future release (see issue tracker). The audit log is the recommended bridge for compliance and post-incident review until then.
 
 ---
 
-## Operating a Live Deployment
+## Operating a Live Fleet
 
-Lifecycle and edge-case behaviors that operators encounter once a claim-mode deployment is running. Applies equally to a single-worker Ralph loop and to a multi-worker fleet — the primitives are the same.
+Lifecycle and edge-case behaviors that operators encounter once a claim-mode fleet is running.
+
+### Atomic Claim Acquisition (Selector Mode)
+
+Fleet agents can eliminate the **user-facing** race window inherent in the two-call `get_next_item → claim_item(itemId=...)` pattern by using selector mode instead. The selector resolves a filter+rank query and claims the top match in a single MCP call. (A much smaller server-side window between recommend and claim remains and surfaces as `already_claimed` — typically rare in practice.)
+
+```json
+{
+  "claims": [{
+    "selector": { "orderBy": "oldest", "priority": "high" },
+    "ttlSeconds": 900
+  }],
+  "actor": { "id": "worker-pod-12", "kind": "subagent" },
+  "requestId": "<fresh UUID per iteration>"
+}
+```
+
+`orderBy: "oldest"` (createdAt ascending) provides **fair-share queue draining**: agents process items in FIFO order rather than competing for the same high-priority items simultaneously. When all eligible items are claimed, agents receive `outcome: "no_match"` with `kind: "permanent"` — signal to idle or poll after a delay.
+
+The filter shape accepted by `claim_item.selector` is identical to the `get_next_item` filter parameters — both tools share the same underlying eligibility logic.
 
 ### Graceful Drain
 
 There is no built-in drain command. The intended sequence to stop a TO instance with active claims:
 
-1. Stop dispatching new work to consumers talking to this instance (orchestration-side, outside TO). For Ralph specifically, this means stopping the loop driver — pending iterations will not start, but the in-flight iteration continues.
-2. Let in-flight claims complete naturally. Workers call `claim_item(releases=[...])` after `advance_item(trigger="complete")`, or skip the release and let TTL elapse.
+1. Stop dispatching new work to agents talking to this instance (orchestration-side, outside TO).
+2. Let in-flight claims complete naturally. Agents call `claim_item(releases=[...])` after `advance_item(trigger="complete")`, or skip the release and let TTL elapse.
 3. Monitor `get_context()` → `claimSummary.active` until it reaches zero, or until residual claims age past their TTL into `claimSummary.expired`.
 4. Stop the server.
 
@@ -493,11 +488,11 @@ A migration that runs while no client is connected has no claim-state implicatio
 
 ### Cross-Partition Scoping
 
-Claims are per-instance. Workers do not cross-claim across partitioned TO instances (different SQLite databases). A worker talking to two instances holds two independent claims, one in each.
+Claims are per-instance. Agents do not cross-claim across partitioned TO instances (different SQLite databases). An agent talking to two instances holds two independent claims, one in each.
 
-### `actor.parent` for Dispatcher Correlation
+### `actor.parent` in Fleet Mode
 
-When an external dispatcher (not a TO subagent) spawns workers, set `actor.parent` to a stable identifier that ties workers back to their dispatcher. The audit log preserves the value verbatim and it is queryable via `query_notes` body content. TO does not interpret the value — it is a string for downstream correlation. Ralph's loop driver, for example, sets a stable `actor.id` per iteration so all writes from a given iteration share an attribution chain.
+When an external dispatcher (not a TO subagent) spawns workers, set `actor.parent` to a stable identifier that ties workers back to their dispatcher. The audit log preserves the value verbatim and it is queryable via `query_notes` body content. TO does not interpret the value — it is a string for downstream correlation.
 
 ### Reopen and Claim TTL
 
@@ -507,11 +502,11 @@ If a terminal item is reopened (`advance_item(trigger="reopen")`) while the orig
 
 ## Claims Troubleshooting
 
-Common operator scenarios when running any consumer-pattern deployment — single Ralph loop, small team of workers, or multi-tenant fleet — against the claim mechanism.
+Common operator scenarios when running a multi-agent fleet against the claim mechanism.
 
 ### Repeated `already_claimed` on the same item
 
-A worker retrying a claim and getting `already_claimed` back-to-back is **expected** behavior — another worker holds the item and retry will not change that until the existing TTL elapses or the holder explicitly releases.
+An agent retrying a claim and getting `already_claimed` back-to-back is **expected** behavior — another agent holds the item and retry will not change that until the existing TTL elapses or the holder explicitly releases.
 
 | Symptom | Recommended response |
 |---|---|
@@ -519,7 +514,7 @@ A worker retrying a claim and getting `already_claimed` back-to-back is **expect
 | `retryAfterMs` close to full TTL | Holder either just claimed or just heartbeated. Pick a different item. |
 | Same item, repeated retries, never resolves | Use `get_context(itemId)` to read `claimDetail.originalClaimedAt`. If the value is hours old, suspect a crashed holder — see "Stale `originalClaimedAt`" below. |
 
-`already_claimed` never discloses the competing worker's identity by design (see Tiered Claim Disclosure above). Use `get_context(itemId)` for full diagnostics.
+`already_claimed` never discloses the competing agent's identity by design (see Tiered Claim Disclosure above). Use `get_context(itemId)` for full diagnostics.
 
 ### `rejected_by_policy` on `claim_item` or `advance_item`
 
@@ -536,14 +531,14 @@ This outcome means `degradedModePolicy=reject` is configured and the caller's ac
 
 ### Stale `originalClaimedAt` — diagnosing crashed holders
 
-`originalClaimedAt` records when the *current* worker first claimed the item. It is preserved across heartbeat re-claims and reset only when a different worker claims the same item.
+`originalClaimedAt` records when the *current* agent first claimed the item. It is preserved across heartbeat re-claims and reset only when a different agent claims the same item.
 
 | `originalClaimedAt` age | Interpretation |
 |---|---|
-| < TTL (default 900s) | Fresh claim; worker is most likely working. |
-| 1–10× TTL | Heartbeat-renewed long-running work. Inspect `claimExpiresAt` — if in the future, the worker is alive. |
-| Hours/days old, `claimExpiresAt` in the past | Worker crashed mid-work. Claim is passively expired; any worker can now claim it. |
-| Hours/days old, `claimExpiresAt` still being refreshed | Worker is alive but stuck in a long-running operation, or the heartbeat cadence is too aggressive. Investigate the holder's logs. |
+| < TTL (default 900s) | Fresh claim; agent is most likely working. |
+| 1–10× TTL | Heartbeat-renewed long-running work. Inspect `claimExpiresAt` — if in the future, the agent is alive. |
+| Hours/days old, `claimExpiresAt` in the past | Agent crashed mid-work. Claim is passively expired; any agent can now claim it. |
+| Hours/days old, `claimExpiresAt` still being refreshed | Agent is alive but stuck in a long-running operation, or the heartbeat cadence is too aggressive. Investigate the holder's logs. |
 
 There is no background reaper. Expired claims are filtered at read time — `get_next_item()` will surface items whose holders crashed once their TTL has elapsed.
 
@@ -553,13 +548,11 @@ The recommended cadence is **TTL/2** (450s for the 900s default). This matches t
 
 **Where to put the heartbeat timer:**
 
-- **Inside the worker's main work loop.** Check elapsed time at each natural checkpoint (note write, file change, tool call) and re-claim if past TTL/2.
-- **As a coroutine/task scheduled at TTL/2.** Simpler to reason about, but the worker must guarantee the timer fires while it's actually progressing — a paused or blocked worker that lets the timer fire anyway is silently extending a stale claim.
+- **Inside the agent's main work loop.** Check elapsed time at each natural checkpoint (note write, file change, tool call) and re-claim if past TTL/2.
+- **As a coroutine/task scheduled at TTL/2.** Simpler to reason about, but the agent must guarantee the timer fires while it's actually progressing — a paused or blocked agent that lets the timer fire anyway is silently extending a stale claim.
 - **Avoid** background-only timers that fire regardless of work progress. Tying the heartbeat to forward progress is what gives crash recovery its meaning.
 
-For Ralph-style consumers where each iteration is a single short-lived `claude -p` process, heartbeat is usually unnecessary — a 30-minute TTL on the iteration covers the entire claim, and the iteration's exit (or `claim_item(releases=[...])` on success) ends the lifecycle. Heartbeat matters when iterations or work units routinely run longer than the TTL.
-
-**Cross-restart behavior:** A re-launched worker process does not preserve its prior claim. After restart, call `claim_item` again — if the prior TTL has not elapsed, the re-claim succeeds (refreshing TTL, preserving `originalClaimedAt`); if it has, the item may have been picked up by another worker and you'll receive `already_claimed`.
+**Cross-restart behavior:** A re-launched agent process does not preserve its prior claim. After restart, call `claim_item` again — if the prior TTL has not elapsed, the re-claim succeeds (refreshing TTL, preserving `originalClaimedAt`); if it has, the item may have been picked up by another agent and you'll receive `already_claimed`.
 
 ### Does completing or cancelling release the claim?
 
@@ -567,9 +560,9 @@ For Ralph-style consumers where each iteration is a single short-lived `claude -
 
 This is harmless in practice: terminal items cannot be claimed by anyone (the `terminal_item` outcome blocks new claims), so a leftover claim record on a completed item is data noise, not a correctness problem. `reopen` triggers go through the same ownership check as any other transition — if the original claim has not expired, only the original holder can reopen.
 
-**Recommendation:** Well-behaved workers call `claim_item(releases=[{itemId}])` after completing work. Required only if you want the audit trail to show explicit release rather than passive expiry.
+**Recommendation:** Well-behaved agents call `claim_item(releases=[{itemId}])` after completing work. Required only if you want the audit trail to show explicit release rather than passive expiry.
 
-### Deployment-wide expired-claim sweep
+### Fleet-wide expired-claim sweep
 
 Operators who want to inventory expired claims (e.g., during incident review) can run:
 
@@ -579,4 +572,4 @@ query_items(operation="search", claimStatus="expired")
 
 Results include only `isClaimed: boolean` per item — identity remains hidden. To get holder identity for a specific stuck item, drill in with `get_context(itemId)`, which is the only surface that exposes `claimDetail.claimedBy`.
 
-No cleanup action is required for correctness. The data is informational — it tells you which workers likely crashed and which work items are now available for re-claim.
+No cleanup action is required for correctness. The data is informational — it tells you which agents likely crashed and which work items are now available for re-claim.
