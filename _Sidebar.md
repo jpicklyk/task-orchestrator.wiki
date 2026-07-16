@@ -15,6 +15,7 @@
 
 **Reference**
 - [API Reference](api-reference)
+- [REST API Reference](api-rest)
 - [Workflow Guide](workflow-guide)
 
 **Operations**
