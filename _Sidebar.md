@@ -10,7 +10,7 @@
 - [CLAUDE.md-Driven](integration-guides-claude-md-driven)
 - [Note Schemas](integration-guides-note-schemas)
 - [Plugin: Skills & Hooks](integration-guides-plugin-skills-hooks)
-- [Output Styles](integration-guides-output-styles)
+- [Orchestration Mode](integration-guides-orchestration-mode)
 - [Self-Improving Workflow](integration-guides-self-improving-workflow)
 
 **Reference**
