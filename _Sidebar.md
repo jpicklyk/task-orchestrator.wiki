@@ -16,10 +16,12 @@
 **Reference**
 - [API Reference](api-reference)
 - [REST API Reference](api-rest)
+- [Config Reference](config-reference)
 - [Workflow Guide](workflow-guide)
 
 **Operations**
 - [Fleet Deployment](fleet-deployment)
+- [Reporting](reporting)
 
 **Project**
 - [GitHub Repository](https://github.com/jpicklyk/task-orchestrator)
