@@ -10,7 +10,7 @@ MCP Task Orchestrator can be integrated at different levels of sophistication. T
 | 2 | [CLAUDE.md-Driven](integration-guides-claude-md-driven) | Claude Code users | Consistent agent behavior via project instructions |
 | 3 | [Note Schemas](integration-guides-note-schemas) | Schema configurers | Phase gate enforcement, required documentation |
 | 4 | [Plugin: Skills and Hooks](integration-guides-plugin-skills-hooks) | Claude Code + plugin | Automated workflows, plan-mode pipeline, subagent protocols |
-| 5 | [Orchestration Mode](integration-guides-orchestration-mode) | Power users | Full orchestrator mode with delegation, delivered by the plugin |
+| 5 | [Orchestration Mode](integration-guides-orchestration-mode) | Power users | Orchestration mode with delegation, delivered by the plugin |
 | 6 | [Self-Improving Workflow](integration-guides-self-improving-workflow) | Self-optimizers | Feedback loop, observation logging, auto-memory correction |
 
 ## Which Guide Is Right for Me?
