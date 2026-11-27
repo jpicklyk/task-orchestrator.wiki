@@ -15,7 +15,6 @@
 
 **Reference**
 - [API Reference](api-reference)
-- [REST API Reference](api-rest)
 - [Config Reference](config-reference)
 - [Workflow Guide](workflow-guide)
 
