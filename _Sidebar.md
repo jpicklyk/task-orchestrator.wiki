@@ -3,24 +3,20 @@
 **Getting Started**
 - [Home](Home)
 - [Quick Start](quick-start)
-
-**Integration Guides**
-- [Overview](Integration-Guides)
 - [Bare MCP](integration-guides-bare-mcp)
-- [CLAUDE.md-Driven](integration-guides-claude-md-driven)
+
+**Using the tools**
+- [Workflow Guide](workflow-guide)
 - [Note Schemas](integration-guides-note-schemas)
+- [Reporting](reporting)
 - [Plugin: Skills & Hooks](integration-guides-plugin-skills-hooks)
-- [Orchestration Mode](integration-guides-orchestration-mode)
-- [Self-Improving Workflow](integration-guides-self-improving-workflow)
 
 **Reference**
 - [API Reference](api-reference)
 - [Config Reference](config-reference)
-- [Workflow Guide](workflow-guide)
 
 **Operations**
 - [Fleet Deployment](fleet-deployment)
-- [Reporting](reporting)
 
 **Project**
 - [GitHub Repository](https://github.com/jpicklyk/task-orchestrator)
