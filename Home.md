@@ -17,6 +17,7 @@ Start with the [Field Guide](https://jpicklyk.github.io/task-orchestrator/field-
 | [API Reference](api-reference) | Look up a tool, select or op, its fields and its errors |
 | [Config Reference](config-reference) | Look up what a config key means and who owns it |
 | [Fleet Deployment](fleet-deployment) | Run the server for several agents or hosts: auth, environment variables, upgrades |
+| [Upgrading to 5.0](upgrading-to-5) | Move a server, its plugins and its config from 4.x, and go back |
 
 ## Links
 
