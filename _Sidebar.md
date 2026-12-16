@@ -7,6 +7,7 @@
 
 **Using the tools**
 - [Workflow Guide](workflow-guide)
+- [Plan Mode and Tracking](plan-mode-and-tracking)
 - [Note Schemas](integration-guides-note-schemas)
 - [Reporting](reporting)
 - [Plugin: Skills & Hooks](integration-guides-plugin-skills-hooks)
